@@ -13,44 +13,52 @@ import android.view.*;
 import android.widget.*;
 
 public class NoteActivity extends Activity {
-    private EditText note;
+    private DrawPad note;
     private String seq = "";
     private long last;
 
     @Override protected void onCreate(Bundle b) {
         super.onCreate(b);
         float dp = getResources().getDisplayMetrics().density;
-        note = new EditText(this);
-        note.setHint("Write a note...");
-        note.setText(Common.prefs(this).getString("note", ""));
-        note.setTextColor(0xFF333333);
-        note.setHintTextColor(0xFF8A8050);
-        note.setGravity(Gravity.TOP);
-        note.setBackground(null);
+        note = new DrawPad(this);
         GradientDrawable bg = new GradientDrawable();
         bg.setColor(0xFFFFF59D);
         bg.setCornerRadius(12 * dp);
         note.setBackground(bg);
-        int p = (int) (16 * dp);
-        note.setPadding(p, p, p, p);
         FrameLayout root = new FrameLayout(this);
         root.setBackgroundColor(0x66000000);
-        root.addView(note, new FrameLayout.LayoutParams((int) (280 * dp), (int) (280 * dp), Gravity.CENTER));
-        root.setOnClickListener(v -> finish());
+        int size = (int) (300 * dp);
+        root.addView(note, new FrameLayout.LayoutParams(size, size, Gravity.CENTER));
+        TextView clear = new TextView(this);
+        clear.setText("Clear");
+        clear.setTextColor(0xFF8A8050);
+        int p = (int) (12 * dp);
+        clear.setPadding(p, p, p, p);
+        clear.setOnClickListener(v -> note.clear());
+        FrameLayout.LayoutParams cp = new FrameLayout.LayoutParams(-2, -2, Gravity.CENTER);
+        cp.topMargin = size + (int) (48 * dp);
+        root.addView(clear, cp);
+        final float[] down = new float[2];
+        root.setOnTouchListener((v, e) -> {
+            if (e.getActionMasked() == MotionEvent.ACTION_DOWN) { down[0] = e.getX(); down[1] = e.getY(); }
+            if (e.getActionMasked() == MotionEvent.ACTION_UP && Math.hypot(e.getX() - down[0], e.getY() - down[1]) < 16 * dp) finish();
+            return true;
+        });
         setContentView(root);
     }
 
     @Override public boolean dispatchTouchEvent(MotionEvent e) {
         String s = Quick.swipe(e, (int) (48 * getResources().getDisplayMetrics().density));
+        boolean handled = super.dispatchTouchEvent(e);
         if (s != null) {
             long now = System.currentTimeMillis();
             if (now - last > 3000) seq = "";
             last = now;
             seq += s;
             String pat = Common.prefs(this).getString("q_pat", null);
-            if (pat != null && seq.endsWith(pat)) { seq = ""; restore(); }
+            if (pat != null && seq.endsWith(pat)) { seq = ""; note.undo(pat.length()); restore(); }
         }
-        return super.dispatchTouchEvent(e);
+        return handled;
     }
 
     /** Asks for a secret; runs next only if check accepts it. */
@@ -105,6 +113,6 @@ public class NoteActivity extends Activity {
 
     @Override protected void onPause() {
         super.onPause();
-        Common.prefs(this).edit().putString("note", note.getText().toString()).apply();
+        note.save();
     }
 }
