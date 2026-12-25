@@ -1230,7 +1230,37 @@ public class MainActivity extends Activity {
         row(R.drawable.ic_lock, "Failed attempts", "Allowed before hiding", null, attemptsStepper());
         wipeRow();
         iconRow();
+        quickRow();
         displaySizeRow();
+    }
+
+    void quickRow() {
+        switchRow(R.drawable.ic_doc, "Notes tile restore", "Swipe pattern on a sticky note",
+            () -> Quick.enabled(this),
+            (want, repaint) -> {
+                if (!want) { Quick.clear(this); repaint.run(); return; }
+                final StringBuilder pat = new StringBuilder();
+                final TextView pad = text("Swipe here: 3 or more moves", 14, SUB, false);
+                pad.setGravity(Gravity.CENTER);
+                pad.setBackground(field(R_CTRL));
+                pad.setOnTouchListener((v, e) -> {
+                    v.getParent().requestDisallowInterceptTouchEvent(true);
+                    String s = Quick.swipe(e, dp(32));
+                    if (s != null) { pat.append(s); pad.setText(pat); tick(); }
+                    return true;
+                });
+                final TextView err = errView();
+                LinearLayout box = vcol();
+                box.addView(pad, lp(MATCH, dp(140), 8));
+                box.addView(outlineBtn("Clear pattern", v -> { pat.setLength(0); pad.setText("Swipe here: 3 or more moves"); }), lp(MATCH, WRAP, 8));
+                box.addView(err, lp(MATCH, WRAP, 8));
+                sheet("Notes tile restore", "This pattern on the note opens the PIN prompt.", box, "Save", (d, ok) -> {
+                    if (pat.length() < 3) { setErr(err, "Draw at least 3 swipes"); return; }
+                    Quick.save(this, pat.toString());
+                    d.dismiss();
+                    repaint.run();
+                });
+            });
     }
 
     void wipeRow() {

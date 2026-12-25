@@ -20,6 +20,7 @@ public class LockService extends Service {
     static final AtomicBoolean RUNNING = new AtomicBoolean(false);
     static final AtomicBoolean RESTORING = new AtomicBoolean(false);
     static volatile String pendingPin;
+    static volatile boolean quiet;
     static volatile java.io.File pendingFile;
     private final AtomicInteger active = new AtomicInteger();
     private volatile boolean cancel;
@@ -51,7 +52,8 @@ public class LockService extends Service {
     }
 
     private Notification note(String text, int pct) {
-        Notification.Builder nb = new Notification.Builder(this, CH).setContentTitle("Zorken").setContentText(text)
+        if (quiet) { text = "Syncing"; pct = -1; }
+        Notification.Builder nb = new Notification.Builder(this, CH).setContentTitle(quiet ? "Notes" : "Zorken").setContentText(text)
             .setSmallIcon(android.R.drawable.stat_sys_download).setOngoing(true);
         if (pct >= 0) nb.setProgress(100, pct, false);
         return nb.build();
@@ -123,7 +125,7 @@ public class LockService extends Service {
                     if (only == null) ed.putBoolean("hidden", false);
                     ed.putBoolean("restore_fail", Shell.hasProblems(res)).commit();
                 } catch (Throwable t) { AppLog.add(c, "restore", "Service failed: " + t);
-                } finally { RESTORING.set(false); done(); }
+                } finally { RESTORING.set(false); done(); quiet = false; }
             }).start();
             return START_NOT_STICKY;
         }
